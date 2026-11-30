@@ -9,6 +9,21 @@ function Get-SteamDir {
   $script:DefaultSteam
 }
 
+# The game folder's name comes from Steam's appmanifest_1422450.acf (installdir); older installs use
+# "Project8Staging" instead of "Deadlock".
+function Find-DeadlockIn([string[]]$libs) {
+  foreach ($lib in $libs) {
+    $names = @()
+    $acf = Join-Path $lib 'steamapps\appmanifest_1422450.acf'
+    if (Test-Path $acf) { $names += [regex]::Matches((Get-Content $acf -Raw), '"installdir"\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } }
+    foreach ($n in $names + 'Deadlock', 'Project8Staging') {
+      $d = Join-Path $lib "steamapps\common\$n"
+      if (Test-Path (Join-Path $d 'game\citadel\gameinfo.gi')) { return [IO.Path]::GetFullPath($d) }
+    }
+  }
+  $null
+}
+
 function Get-DeadlockDir {
   if ($env:DEADLOCK_DIR) {
     if (Test-Path (Join-Path $env:DEADLOCK_DIR 'game\citadel\gameinfo.gi')) { return [IO.Path]::GetFullPath($env:DEADLOCK_DIR) }
@@ -20,10 +35,8 @@ function Get-DeadlockDir {
   if (Test-Path $vdf) {
     $libs += [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value -replace '\\\\', '\' }
   }
-  foreach ($lib in $libs + $script:DefaultSteam) {
-    $d = Join-Path $lib 'steamapps\common\Deadlock'
-    if (Test-Path (Join-Path $d 'game\citadel\gameinfo.gi')) { return [IO.Path]::GetFullPath($d) }
-  }
+  $found = Find-DeadlockIn ($libs + $script:DefaultSteam)
+  if ($found) { return $found }
   throw 'Deadlock not found. Set DEADLOCK_DIR to your ...\steamapps\common\Deadlock folder.'
 }
 

@@ -92,6 +92,9 @@ CFG = dict(
     sky='daylock',   # 'daylock' = composed cloudy sky (build_sky.py); 'stock:<material>' = a stock sky material
 )
 
+# sun bake settings (real sun size, rays per shadow-edge texel, sky rays) - same as build_all.ps1
+BAKE = dict(cone_deg=0.27, samples=64, skyvis=64)
+
 # ---------------------------------------------------------------- looks ---
 # Each look is a full build (own sun bake, lighting, sky, colour grade), shipped as its own mod: day and dusk.
 # Keys: sun (lightmap+probe sun params, all maps), probes (probe-only), sun_bake {map: dir/az/el}, fog, cubemap,
@@ -115,7 +118,31 @@ LOOKS = {
         vpost_set={'m_bloomParams.m_flSkyboxBloomStrength': 0.20, 'm_bloomParams.m_flBloomStrength': 0.30},
         lut=dict(contrast=0.32, saturation=1.14, cool_shadows=0.025, warm_highlights=0.02, shadow_lift=0.03, highlight_rolloff=0.30),
     ),
+    # Dusk02: the stock sky_dl_dusk02 sunset sky (issue #1's first suggestion) with the crisp Dusk lighting.
+    # Its sun sits at az 162 el 14; the sky is turned 7.8 deg so the sun lines up with the az 170 el 30 bake
+    # (az 162 lights almost no street). Light colours taken from the sky: sun core (1, .47, .21) -> golden sun,
+    # open sky (.71, .81, 1) -> blue shade. The fog mips get the sky with its sun clamped (no haze on buildings).
+    'dusk02': dict(
+        sun_bake={'dl_midtown': dict(dir=os.path.join(_W, 'sun_midtown_az170_el30'), az=170, el=30)},
+        sun=dict(sun_gain=3.4, sun_color=(1.00, 0.74, 0.50), sky_gain=1.20, sky_color=(0.74, 0.82, 0.98), sky_gamma=1.35,
+                 fill_gain=0.90, fill_color=(1.00, 0.90, 0.80)),
+        fog=dict(scale=0.08),
+        sky='stock:materials/skybox/sky_dl_dusk02.vmat_c',
+        sky_rotate=7.8,
+        sky_fog_max_lum=1.0,
+        sky_fog_mip_scale=[0.14, 0.15, 0.17],   # this sky is ~3x brighter than the clear one: same low haze
+        vpost_set={'m_bloomParams.m_flSkyboxBloomStrength': 0.20, 'm_bloomParams.m_flBloomStrength': 0.30},
+        lut=dict(contrast=0.32, saturation=1.12, cool_shadows=0.03, warm_highlights=0.06, shadow_lift=0.03, highlight_rolloff=0.30),
+    ),
 }
+# Dusk02 Earlier (issue #1 tester: "5% less golden hour, maybe 1 hour earlier"): same dusk02 sky, light from a higher
+# sun (az 170 el 38: shorter shadows, more lit street), less orange sunlight, sky ~15% less golden, lighter warm grade.
+LOOKS['dusk02_early'] = dict(LOOKS['dusk02'],
+    sun_bake={'dl_midtown': dict(dir=os.path.join(_W, 'sun_midtown_az170_el38'), az=170, el=38)},
+    sun=dict(LOOKS['dusk02']['sun'], sun_gain=3.3, sun_color=(1.00, 0.81, 0.61), sky_gain=1.25),
+    sky_grade=dict(saturation=0.85, gain=1.05),
+    lut=dict(LOOKS['dusk02']['lut'], warm_highlights=0.035),
+)
 
 
 def _apply(v, name=None):
@@ -126,7 +153,7 @@ def _apply(v, name=None):
         if k in v: CFG[k] = dict(CFG[k], **v[k])
     for m, sb in v.get('sun_bake', {}).items():
         CFG['sun_bake'][m] = dict(CFG['sun_bake'][m], **sb)
-    for k in ('sky', 'sky_fog_mip_scale', 'clear_sky', 'emissive_rules', 'blank_particles'):
+    for k in ('sky', 'sky_fog_mip_scale', 'clear_sky', 'sky_rotate', 'sky_fog_max_lum', 'sky_grade', 'emissive_rules', 'blank_particles'):
         if k in v: CFG[k] = v[k]
     if 'vpost_set' in v or 'lut' in v:
         CFG['vpost'] = dict(CFG['vpost'], set=dict(CFG['vpost']['set'], **v.get('vpost_set', {})),
@@ -705,6 +732,19 @@ def main():
     pool = Pool(max(1, min(8, (os.cpu_count() or 4) - 2)))
     try:
         sb = CFG.get('sun_bake', {}).get(name) if CFG.get('use_sun', True) else None
+        if sb and not os.path.exists(os.path.join(sb['dir'], 'vis.u8')):
+            # sun bake missing (new look / new direction): bake it here, on the GPU when there is one - the probe
+            # step reuses the same ray-tracing structure (building it is the slow part)
+            import gpu
+            if gpu.available():
+                import gpubake
+                gpubake.lightmap(sb['geom'], sb['dir'], sb['az'], sb['el'], **BAKE)
+            else:
+                import subprocess
+                subprocess.run([os.path.join(HERE, 'sunbake', 'sunbake.exe'), 'lightmap', '-geom', sb['geom'], '-out', sb['dir'],
+                                '-az', str(sb['az']), '-el', str(sb['el']), '-cone', str(BAKE['cone_deg']),
+                                '-samples', str(BAKE['samples']), '-skyvis', str(BAKE['skyvis'])], check=True)
+            log('baked the sun', sb['dir'])
         if sb and 'lightmap' in only:
             lumpath = 'maps/%s/lightmaps/directional_irradiance_sh2_lum.vtex_c' % name
             cdc, clum = os.path.join(stage, 'sun', jobs['lightmap']), os.path.join(stage, 'sun', lumpath)
@@ -757,12 +797,17 @@ def main():
         smat = CFG['sky'].split(':', 1)[1]
         tp = build_sky.tex_path(pk, smat)
         cache = os.path.join(stage_shared, 'sky_stock.vtex_c')
-        key = cache_key(smat, CFG.get('sky_fog_mip_scale'), CFG.get('sky_fog_mip_max', 128), (os.path.getsize(PAK), os.stat(PAK).st_mtime_ns),
+        key = cache_key(smat, CFG.get('sky_fog_mip_scale'), CFG.get('sky_fog_mip_max', 128), CFG.get('sky_rotate'),
+                        CFG.get('sky_fog_max_lum'), CFG.get('sky_grade'), (os.path.getsize(PAK), os.stat(PAK).st_mtime_ns),
                         code=('build_sky.py',))
         if not cache_ok(a.cache, (cache,), key):   # same fog-haze fix as the Daylock sky: darker blurry mips
             sraw = pk[tp].read(); stex = Texture(sraw)
-            open(cache, 'wb').write(build_sky.encode_cube(sraw, stex, build_sky.cube_mip0(sraw, stex),
-                                                          CFG.get('sky_fog_mip_scale'), CFG.get('sky_fog_mip_max', 128)))
+            faces = build_sky.rotate_cube(build_sky.cube_mip0(sraw, stex), CFG.get('sky_rotate', 0))   # sun onto the bake azimuth
+            if CFG.get('sky_grade'):
+                faces = build_sky.grade_cube(faces, **CFG['sky_grade'])
+            fog_faces = build_sky.clamp_bright(faces, CFG['sky_fog_max_lum']) if CFG.get('sky_fog_max_lum') else None
+            open(cache, 'wb').write(build_sky.encode_cube(sraw, stex, faces, CFG.get('sky_fog_mip_scale'),
+                                                          CFG.get('sky_fog_mip_max', 128), fog_faces=fog_faces))
             cache_mark(cache, key)
         replaced[tp] = open(cache, 'rb').read()
         sky = pk[smat].read()

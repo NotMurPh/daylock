@@ -61,9 +61,14 @@ def convert(raw, mp, name, params, sb, work, pool, fallback):
     os.makedirs(work, exist_ok=True)
     pf, rf = os.path.join(work, 'probe_pts_%s.f32' % name), os.path.join(work, 'probe_vis_%s.bin' % name)
     pts.tofile(pf)
-    subprocess.run([os.path.join(HERE, 'sunbake', 'sunbake.exe'), 'points', '-geom', sb['geom'], '-in', pf, '-out', rf,
-                    '-az', str(sb['az']), '-el', str(sb['el']), '-samples', '32', '-sky', '64', '-cone', '1.2'], check=True)
-    res = np.fromfile(rf, np.uint8).reshape(-1, 2).astype(np.float32) / 255
+    import gpu
+    if gpu.available():   # same rays on the graphics card
+        import gpubake
+        res = gpubake.points(sb['geom'], pts, sb['az'], sb['el'], samples=32, sky=64, cone_deg=1.2).astype(np.float32) / 255
+    else:
+        subprocess.run([os.path.join(HERE, 'sunbake', 'sunbake.exe'), 'points', '-geom', sb['geom'], '-in', pf, '-out', rf,
+                        '-az', str(sb['az']), '-el', str(sb['el']), '-samples', '32', '-sky', '64', '-cone', '1.2'], check=True)
+        res = np.fromfile(rf, np.uint8).reshape(-1, 2).astype(np.float32) / 255
     vis, sky = res[:, 0:1], res[:, 1:2]
     L = sunlight.sun_vector(sb['az'], sb['el'])
     # per-face share of the night light: the interior fill keeps that direction instead of lighting all 6 sides equally

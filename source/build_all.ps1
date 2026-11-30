@@ -3,10 +3,10 @@
 #   .\build_all.ps1 -Map dl_hideout         only one map
 #   .\build_all.ps1 -Looks day,dusk         both looks -> work\out\*.vpk (day) + work\out_dusk\*.vpk
 #                                           (each look ships as its own mod: tools\package.py --maps work\out_dusk)
-# Needs Python 3.14+ (packages in requirements.txt) and Go 1.22+. One look takes ~10 minutes on a 32-core CPU.
+# Needs Python 3.14+ (packages in requirements.txt) and Go 1.22+. One look takes ~10 min on a 32-core CPU, ~1.5 min on an NVIDIA GPU.
 # Deadlock is found through Steam; if it isn't, set DEADLOCK_DIR to your ...\steamapps\common\Deadlock folder.
 param([ValidateSet('all', 'dl_midtown', 'dl_hideout')][string]$Map = 'all',
-      [ValidateSet('day', 'dusk')][string[]]$Looks = @('day'))
+      [ValidateSet('day', 'dusk', 'dusk02', 'dusk02_early')][string[]]$Looks = @('day'))
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
@@ -22,8 +22,13 @@ $geom = @{ dl_midtown = 'work\geom_midtown'; dl_hideout = 'work\geom_hideout' }
 $suns = @{
   'dl_midtown/day'  = @{ dir = 'work\sun_midtown'; az = 60; el = 58 }
   'dl_midtown/dusk' = @{ dir = 'work\sun_midtown_az170_el30'; az = 170; el = 30 }
+  'dl_midtown/dusk02' = @{ dir = 'work\sun_midtown_az170_el30'; az = 170; el = 30 }   # same bake as Dusk
+  'dl_midtown/dusk02_early' = @{ dir = 'work\sun_midtown_az170_el38'; az = 170; el = 38 }
   'dl_hideout/day'  = @{ dir = 'work\sun_hideout_az170'; az = 170; el = 35 }   # every look shares the Hideout bake
 }
+# GPU (NVIDIA + `pip install warp-lang`): sun/probe rays and texture compression run on the graphics card (~2.5x faster)
+$gpu = (& $py -c "import sys; sys.path.insert(0, 'daymod'); import gpu; print(gpu.available())") -eq 'True'
+Write-Host "GPU: $gpu"
 $maps = @('dl_midtown', 'dl_hideout') | Where-Object { $Map -eq 'all' -or $Map -eq $_ }
 foreach ($m in $maps) {
   Write-Host "== ${m}: geometry"; Run $py daymod\extract_geom.py $m $geom[$m]
@@ -31,6 +36,10 @@ foreach ($m in $maps) {
   foreach ($look in $Looks) {
     $s = $suns["$m/$look"]; if (-not $s) { $s = $suns["$m/day"] }
     if ($done[$s.dir]) { continue }; $done[$s.dir] = $true
+    if ($gpu) {   # NVIDIA GPU: build_daymod bakes a missing sun itself and reuses the ray-tracing structure for the probes
+      if (Test-Path $s.dir) { Remove-Item -Recurse -Force $s.dir }
+      Write-Host "== ${m}: sun bake $($s.dir) (az $($s.az) el $($s.el)) on the GPU during the build"; continue
+    }
     Write-Host "== ${m}: sun bake $($s.dir) (az $($s.az) el $($s.el))"
     Run $bake lightmap -geom $geom[$m] -out $s.dir -az $s.az -el $s.el -cone 0.27 -samples 64 -skyvis 64   # real sun size: crisp far shadows
   }

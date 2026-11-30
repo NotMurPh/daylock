@@ -36,6 +36,9 @@ def decode_all_blocks(raw, tex, pool=None):
 
 
 def encode_all_blocks(px, pool=None):
+    import gpu
+    if gpu.available():   # NVIDIA GPU: same encoder, ~10x faster than all CPU cores
+        return gpu.bc6h_encode(px)
 
     own = pool is None
     pool = pool or _pool()

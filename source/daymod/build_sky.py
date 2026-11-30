@@ -107,34 +107,86 @@ ANIME = dict(
 )
 
 
-def stylize(faces, elev, p=ANIME):
-    """Turn photo clouds into cel-shaded anime clouds over a clean gradient sky (works per cube face)."""
+def _pad_dirs(face, n, pad):
+    """directions of a face grid extended by pad texels past every edge (they land on the neighbouring faces)"""
+    c = (np.arange(-pad, n + pad) + 0.5) / n * 2 - 1
+    s, t = np.meshgrid(c, c)
+    o = np.ones_like(s)
+    d = {0: (o, -t, -s), 1: (-o, -t, s), 2: (s, o, t), 3: (s, -o, -t), 4: (s, -t, o), 5: (-s, -t, -o)}[face]
+    d = np.stack(d, -1).astype(np.float32)
+    return d / np.linalg.norm(d, axis=-1, keepdims=True)
+
+
+def _blur_cube(maps, r):
+    """r passes of a 3-tap box blur over a cube of scalar maps, across face edges (each face padded with its
+    neighbours' texels) - a per-face blur wraps around or clamps at the edges and leaves seams"""
+    if r <= 0:
+        return maps
+    n = maps[0].shape[0]
+    cube = [np.repeat(m[..., None], 3, -1).astype(np.float32) for m in maps]
     out = []
-    for f, img in enumerate(faces):
-        e = elev[f]
-        lum = img.mean(-1)
-        sat = (img.max(-1) - img.min(-1)) / (img.max(-1) + 1e-4)
-        # cloudiness: bright and grey vs blue sky
-        cloud = np.clip((1 - sat / 0.55), 0, 1) * np.clip(lum / (np.percentile(lum, 70) + 1e-4), 0, 2)
-        cloud = _blur(cloud, 4)
-        mask = _smoothstep(p['mask_lo'], p['mask_hi'], cloud * 0.5) * _smoothstep(p['horizon_lo'], p['horizon_hi'], e)
-        # shading inside the cloud: relative brightness of the photo cloud, smoothed then cel-banded
-        sh = _blur(np.clip(lum / (np.percentile(lum[mask > 0.5], 95) + 1e-4) if (mask > 0.5).any() else lum, 0, 1.2), 7)
+    for f in range(6):
+        x = sample_cube(cube, _pad_dirs(f, n, r))[..., 0]
+        for _ in range(r):
+            x = (x[:-2] + x[1:-1] + x[2:]) / 3
+            x = (x[:, :-2] + x[:, 1:-1] + x[:, 2:]) / 3
+        out.append(x)
+    return out
+
+
+FACE_NORMALS = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], np.float32)
+
+
+def _face_blend(vals, n, power=6.0):
+    """one value per face -> smooth maps over the cube: each texel mixes the face values by how much its direction
+    points at each face (= the face's own value at its centre, 50/50 at an edge, so no seam)"""
+    out = []
+    for f in range(6):
+        w = np.clip(directions(f, n) @ FACE_NORMALS.T, 0, None) ** power      # (n, n, 6)
+        out.append((w @ np.asarray(vals, np.float32)) / w.sum(-1))
+    return out
+
+
+def stylize(faces, elev, p=ANIME):
+    """Turn photo clouds into cel-shaded anime clouds over a clean gradient sky. Works on the whole cube at once
+    (normalised over all faces, blurred across face edges) so the faces join without seams."""
+    lums = [img.mean(-1) for img in faces]
+    sats = [(img.max(-1) - img.min(-1)) / (img.max(-1) + 1e-4) for img in faces]
+    n = faces[0].shape[0]
+    # brightness references per face (as the original per-face look), blended smoothly across face edges
+    p70 = _face_blend([np.percentile(lums[f], 70) for f in range(6)], n)
+    # cloudiness: bright and grey vs blue sky
+    cloud = _blur_cube([np.clip((1 - sats[f] / 0.55), 0, 1) * np.clip(lums[f] / (p70[f] + 1e-4), 0, 2) for f in range(6)], 4)
+    masks = [_smoothstep(p['mask_lo'], p['mask_hi'], cloud[f] * 0.5) * _smoothstep(p['horizon_lo'], p['horizon_hi'], elev[f])
+             for f in range(6)]
+    p95 = _face_blend([np.percentile(lums[f][masks[f] > 0.5], 95) if (masks[f] > 0.5).any() else np.percentile(lums[f], 95)
+                       for f in range(6)], n)
+    # shading inside the cloud: relative brightness of the photo cloud, smoothed then cel-banded
+    shs = _blur_cube([np.clip(lums[f] / (p95[f] + 1e-4), 0, 1.2) for f in range(6)], 7)
+    soft = _blur_cube(masks, 2)
+    cs, cm, cl = (np.array(p[k], np.float32) for k in ('cloud_shadow', 'cloud_mid', 'cloud_light'))
+    z, m, h = (np.array(p[k], np.float32) for k in ('zenith', 'mid', 'horizon'))
+    out = []
+    for f in range(6):
+        e, mask, sh = elev[f], masks[f], shs[f]
         b1 = _smoothstep(p['band1'] - p['band_soft'], p['band1'] + p['band_soft'], sh)
         b2 = _smoothstep(p['band2'] - p['band_soft'], p['band2'] + p['band_soft'], sh)
-        cs, cm, cl = (np.array(p[k], np.float32) for k in ('cloud_shadow', 'cloud_mid', 'cloud_light'))
         ccol = cs * (1 - b1[..., None]) + cm * (b1 - b2)[..., None] + cl * b2[..., None]
         # warm rim where the cloud edge meets the sky
-        edge = np.clip(mask * (1 - _blur(mask, 2)) * 4, 0, 1)[..., None]
+        edge = np.clip(mask * (1 - soft[f]) * 4, 0, 1)[..., None]
         ccol = ccol * (1 - 0.5 * edge) + np.array(p['rim'], np.float32) * 0.5 * edge
         # clean gradient sky by elevation
         t1 = _smoothstep(0, 25, e)[..., None]; t2 = _smoothstep(20, 80, e)[..., None]
-        z, m, h = (np.array(p[k], np.float32) for k in ('zenith', 'mid', 'horizon'))
         sky = h * (1 - t1) + m * t1
         sky = sky * (1 - t2) + z * t2
         res = sky * p['sky_level'] * (1 - mask[..., None]) + ccol * p['cloud_level'] * mask[..., None]
         out.append(res.astype(np.float32))
     return out
+
+
+def _bc6h_encode(blocks):
+    import gpu
+    return gpu.bc6h_encode(blocks) if gpu.available() else bc6h.encode(blocks)
 
 
 def downsample(img):
@@ -164,7 +216,7 @@ def encode_cube(qraw, qtex, faces, low_mip_scale=None, low_mip_max=128, fog_face
                 img = img * np.array(low_mip_scale, np.float32)   # only the blurry mips the cubemap fog samples
             if img.shape[0] < 4:  # pad tiny mips to one 4x4 block
                 img = np.repeat(np.repeat(img, 4 // img.shape[0], 0), 4 // img.shape[1], 1)
-            payload.append(bc6h.encode(bc6h.image_to_blocks(img)))
+            payload.append(_bc6h_encode(bc6h.image_to_blocks(img)))
     data = b''.join(payload)
     assert len(data) == len(qraw) - qtex.pixel_off, (len(data), len(qraw) - qtex.pixel_off)
     return qraw[:qtex.pixel_off] + data
@@ -178,25 +230,17 @@ def panorama(faces, w=1024):
 
 
 # ---- painted clear sky (Dusk look) --------------------------------------------------------------------------
-# World direction of every cube texel. Side faces: elevation axis from UP_EDGE (verified against the clear-sky
-# model); FACE_AXES gives each side face's outward normal and the world axis its 'across' coordinate runs along
-# (worked out in game with debug_dirs: red = +x, green = +y, blue = up).
-FACE_AXES = {0: ((1, 0, 0), (0, 1, 0)), 1: ((-1, 0, 0), (0, -1, 0)), 2: ((0, 1, 0), (-1, 0, 0)), 3: ((0, -1, 0), (1, 0, 0))}
-TOP_AXES = ((1, 0, 0), (0, 1, 0))   # top face: world axes along its columns (s) and rows (t)
-
-
+# World direction of every cube texel: the standard GPU (D3D) cube layout with cube axes = world axes
+# (faces +x, -x, +y, -y, +z up, -z; s = column left->right, t = row top->bottom). Checked on the stock
+# sky_dl_dusk02 cube: every face edge joins its neighbour (work/cube_seams.py, colour jump <= 1%). The older
+# hand-made mapping had the sideways axis of faces 0, 2 and the top/bottom mirrored (only right where a
+# painted sky is symmetric) - that put seams into a turned stock sky.
 def directions(face, n):
     c = (np.arange(n) + 0.5) / n * 2 - 1
     s, t = np.meshgrid(c, c)
-    if face in (4, 5):
-        ax, ay = (np.array(v, np.float32) for v in TOP_AXES)
-        z = 1.0 if face == 4 else -1.0
-        d = s[..., None] * ax + t[..., None] * ay + np.array([0, 0, z], np.float32)
-    else:
-        nrm, acr = (np.array(v, np.float32) for v in FACE_AXES[face])
-        up = {'left': -s, 'right': s, 'bottom': t, 'top': -t}[UP_EDGE[face]]
-        across = t if UP_EDGE[face] in ('left', 'right') else s
-        d = nrm + up[..., None] * np.array([0, 0, 1], np.float32) + across[..., None] * acr
+    o = np.ones_like(s)
+    d = {0: (o, -t, -s), 1: (-o, -t, s), 2: (s, o, t), 3: (s, -o, -t), 4: (s, -t, o), 5: (-s, -t, -o)}[face]
+    d = np.stack(d, -1).astype(np.float32)
     return d / np.linalg.norm(d, axis=-1, keepdims=True)
 
 
@@ -230,4 +274,78 @@ def clear_sky(n, p=CLEAR, debug_dirs=False):
         disc = np.clip((p['sun_radius'] - ang) / 0.6 + 0.5, 0, 1)   # soft 0.6 deg edge
         sky = sky * (1 - disc) + disc * p['sun_level'] * np.array(p['sun_color'], np.float32)
         out.append((sky * p['level']).astype(np.float32))
+    return out
+
+
+# ---- stock sky helpers (Dusk02 look) ----------------------------------------------------------------------------
+def _face_uv(d, face):
+    """direction(s) (...,3) -> (s, t) in -1..1 on the given face (inverse of directions())"""
+    x, y, z = d[..., 0], d[..., 1], d[..., 2]
+    if face == 0:
+        return -z / x, -y / x
+    if face == 1:
+        return z / -x, -y / -x
+    if face == 2:
+        return x / y, z / y
+    if face == 3:
+        return x / -y, -z / -y
+    if face == 4:
+        return x / z, -y / z
+    return -x / -z, -y / -z
+
+
+def _face_of(d):
+    ax = np.abs(d)
+    f = np.where(ax[..., 2] >= np.maximum(ax[..., 0], ax[..., 1]), np.where(d[..., 2] > 0, 4, 5),
+                 np.where(ax[..., 0] >= ax[..., 1], np.where(d[..., 0] > 0, 0, 1), np.where(d[..., 1] > 0, 2, 3)))
+    return f
+
+
+def sample_cube(faces, d):
+    """bilinear lookup of cube faces at directions d (...,3) (within-face bilinear, clamped at face edges)"""
+    n = faces[0].shape[0]
+    fi = _face_of(d)
+    out = np.zeros(d.shape[:-1] + (3,), np.float32)
+    for f in range(6):
+        m = fi == f
+        if not m.any():
+            continue
+        s, t = _face_uv(d[m], f)
+        x = np.clip((s + 1) / 2 * n - 0.5, 0, n - 1); y = np.clip((t + 1) / 2 * n - 0.5, 0, n - 1)
+        x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int)
+        x1 = np.minimum(x0 + 1, n - 1); y1 = np.minimum(y0 + 1, n - 1)
+        fx = (x - x0)[:, None]; fy = (y - y0)[:, None]
+        img = faces[f]
+        out[m] = ((img[y0, x0] * (1 - fx) + img[y0, x1] * fx) * (1 - fy) + (img[y1, x0] * (1 - fx) + img[y1, x1] * fx) * fy)
+    return out
+
+
+def rotate_cube(faces, deg):
+    """turn the sky about the vertical axis by deg (azimuth, from +x toward +y)"""
+    if not deg:
+        return faces
+    n = faces[0].shape[0]
+    a = np.radians(-deg)   # target direction -> source direction
+    R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]], np.float32)
+    return [sample_cube(faces, (directions(f, n) / np.linalg.norm(directions(f, n), axis=-1, keepdims=True)) @ R.T)
+            for f in range(6)]
+
+
+def clamp_bright(faces, max_lum):
+    """sky copy for the fog mips: texels brighter than max_lum (the sun) scaled down to it, hue kept"""
+    out = []
+    for img in faces:
+        lum = img @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        k = np.minimum(1.0, max_lum / np.maximum(lum, 1e-6))[..., None]
+        out.append((img * k).astype(np.float32))
+    return out
+
+
+def grade_cube(faces, saturation=1.0, gain=1.0):
+    """simple colour grade of a sky cube: saturation around each texel's luminance, then overall gain"""
+    w = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    out = []
+    for img in faces:
+        lum = (img @ w)[..., None]
+        out.append(((lum + (img - lum) * saturation) * gain).astype(np.float32))
     return out

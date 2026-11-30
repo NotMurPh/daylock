@@ -1,12 +1,15 @@
 """Find the Deadlock install.
 
 Order: the DEADLOCK_DIR environment variable (your ...\\steamapps\\common\\Deadlock folder), then every Steam
-library listed in Steam's libraryfolders.vdf, then the default Steam folder.
+library listed in Steam's libraryfolders.vdf, then the default Steam folder. In each library the game folder's
+name comes from Steam's appmanifest_1422450.acf (installdir); older installs use "Project8Staging", not "Deadlock".
 """
 import os
 import re
 
 DEFAULT_STEAM = r'C:\Program Files (x86)\Steam'
+APP_ID = 1422450
+FOLDER_NAMES = ('Deadlock', 'Project8Staging')   # older installs kept the playtest folder name
 
 
 def steam_dir():
@@ -28,6 +31,17 @@ def _libraries(steam):
     return libs
 
 
+def _folder_names(lib):
+    """game folder names to try in a library: Steam's installdir for Deadlock first, then the known names"""
+    names = []
+    try:
+        text = open(os.path.join(lib, 'steamapps', 'appmanifest_%d.acf' % APP_ID), encoding='utf-8', errors='replace').read()
+        names += re.findall(r'"installdir"\s+"([^"]+)"', text)
+    except OSError:
+        pass
+    return names + [n for n in FOLDER_NAMES if n not in names]
+
+
 def deadlock_dir():
     env = os.environ.get('DEADLOCK_DIR')
     if env:
@@ -35,9 +49,10 @@ def deadlock_dir():
             return os.path.normpath(env)
         raise SystemExit('DEADLOCK_DIR=%s is not a Deadlock folder (no game\\citadel\\gameinfo.gi)' % env)
     for lib in _libraries(steam_dir()) + [DEFAULT_STEAM]:
-        d = os.path.join(lib, 'steamapps', 'common', 'Deadlock')
-        if os.path.isfile(os.path.join(d, 'game', 'citadel', 'gameinfo.gi')):
-            return os.path.normpath(d)
+        for name in _folder_names(lib):
+            d = os.path.join(lib, 'steamapps', 'common', name)
+            if os.path.isfile(os.path.join(d, 'game', 'citadel', 'gameinfo.gi')):
+                return os.path.normpath(d)
     raise SystemExit('Deadlock not found. Set DEADLOCK_DIR to your ...\\steamapps\\common\\Deadlock folder.')
 
 

@@ -44,8 +44,10 @@ def links(site, source_id='daylock', listing='daylock'):
             f'deadlock-mod-manager://sources/install?url={enc(d)}&source={source_id}&listing={listing}')
 
 
-def write_source(out, site, repo, version, zip_path, released=None, changelog='', title=TITLE, description=DESCRIPTION,
-                 author='', tags=TAGS, images=(), name='Daylock', source_id='daylock', listing='daylock'):
+def write_sources(out, site, repo, version, mods, released=None, changelog='', author='', name='Daylock',
+                  source_id='daylock'):
+    """mods: list of dicts (listing, title, description, zip_path, zip_name, tags, images) - one Mod Manager entry each,
+    all released together as tag v<version> (each zip uploaded under its zip_name)"""
     released = released or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     origin = site.rstrip('/').rsplit('/', 1)[0]   # https://<login>.github.io
     os.makedirs(os.path.join(out, 'mods'), exist_ok=True)
@@ -63,28 +65,36 @@ def write_source(out, site, repo, version, zip_path, released=None, changelog=''
             'media': [origin],
         },
     }, 'dmm-source.json')
-    dump({'snapshotId': f'{listing}-{version}', 'items': [{
-        'id': listing, 'title': title, 'availability': 'available',
-        'isNsfw': False, 'detailUrl': f'./mods/{listing}.json'}]}, 'catalog.json')
-    zip_name = f'Daylock_v{version}.zip'
-    dump({
-        'id': listing, 'title': title, 'availability': 'available', 'isNsfw': False,
-        'description': description, 'descriptionFormat': 'markdown', 'author': author,
-        'tags': list(tags),
-        'images': list(images),
-        'homepageUrl': site, 'updatedAt': released,
-        'release': {
-            'id': f'v{version}', 'contentRevision': f'v{version}', 'version': version, 'publishedAt': released,
-            'changelog': changelog,
-            'artifacts': [{
-                'id': f'{listing}-zip', 'filename': zip_name, 'format': 'zip',
-                'download': {'url': f'{repo}/releases/download/v{version}/{zip_name}'},
-                'size': os.path.getsize(zip_path), 'hashes': {'sha256': sha256(zip_path)},
-            }],
-            'installation': {'mode': 'manual'},
-        },
-    }, os.path.join('mods', f'{listing}.json'))
+    dump({'snapshotId': f'{source_id}-{version}', 'items': [{
+        'id': m['listing'], 'title': m['title'], 'availability': 'available',
+        'isNsfw': False, 'detailUrl': f"./mods/{m['listing']}.json"} for m in mods]}, 'catalog.json')
+    for m in mods:
+        dump({
+            'id': m['listing'], 'title': m['title'], 'availability': 'available', 'isNsfw': False,
+            'description': m['description'], 'descriptionFormat': 'markdown', 'author': author,
+            'tags': list(m.get('tags', TAGS)),
+            'images': list(m.get('images', ())),
+            'homepageUrl': site, 'updatedAt': released,
+            'release': {
+                'id': f'v{version}', 'contentRevision': f'v{version}', 'version': version, 'publishedAt': released,
+                'changelog': m.get('changelog', changelog),
+                'artifacts': [{
+                    'id': f"{m['listing']}-zip", 'filename': m['zip_name'], 'format': 'zip',
+                    'download': {'url': f"{repo}/releases/download/v{version}/{m['zip_name']}"},
+                    'size': os.path.getsize(m['zip_path']), 'hashes': {'sha256': sha256(m['zip_path'])},
+                }],
+                'installation': {'mode': 'manual'},
+            },
+        }, os.path.join('mods', f"{m['listing']}.json"))
     return site + 'dmm-source.json'
+
+
+def write_source(out, site, repo, version, zip_path, released=None, changelog='', title=TITLE, description=DESCRIPTION,
+                 author='', tags=TAGS, images=(), name='Daylock', source_id='daylock', listing='daylock'):
+    """single-mod source (the original Daylock)"""
+    return write_sources(out, site, repo, version, [dict(listing=listing, title=title, description=description,
+                         zip_path=zip_path, zip_name=f'Daylock_v{version}.zip', tags=tags, images=images)],
+                         released, changelog, author, name, source_id)
 
 
 if __name__ == '__main__':

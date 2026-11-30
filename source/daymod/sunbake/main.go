@@ -93,6 +93,10 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("[%.1fs] loaded\n", time.Since(t0).Seconds())
+	if mode == "export" {
+		exportScene(sc, *geom)
+		return
+	}
 	if mode == "density" {
 		lmDensity(sc, *size)
 		return

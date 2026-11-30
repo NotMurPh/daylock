@@ -1,0 +1,47 @@
+{
+  "id": "daylock-dusk02",
+  "title": "Daylock Dusk02 - Sunset Midtown & Hideout",
+  "availability": "available",
+  "isNsfw": false,
+  "description": "A sunset version of Daylock with Deadlock's own sky_dl_dusk02 sky: a hazy golden sunset, golden sunlight with long sun patches down the streets, blue sky light in the shade and crisp ray-traced shadows. Midtown and the Hideout.\n\nIt's its own mod: turn the normal Daylock off when you use it (only one Daylock version can be on).\n\nVisual only. Walls, cover (vent steam, plaza fog), items and spawns are the same as the normal map.\n\nIf a Deadlock update changes Midtown or the Hideout, turn it off until it's updated.\n\nMade by Murphy, built with Claude.",
+  "descriptionFormat": "markdown",
+  "author": "Murphy",
+  "tags": [
+    "sunset",
+    "lighting",
+    "map",
+    "midtown",
+    "hideout",
+    "skybox"
+  ],
+  "images": [
+    "https://notmurph.github.io/daylock/images/dusk02_court.jpg",
+    "https://notmurph.github.io/daylock/images/dusk02_park.jpg"
+  ],
+  "homepageUrl": "https://notmurph.github.io/daylock/",
+  "updatedAt": "2026-11-30T03:00:00Z",
+  "release": {
+    "id": "v1.2",
+    "contentRevision": "v1.2",
+    "version": "1.2",
+    "publishedAt": "2026-11-30T03:00:00Z",
+    "changelog": "First release of the Dusk02 sunset look.",
+    "artifacts": [
+      {
+        "id": "daylock-dusk02-zip",
+        "filename": "Daylock_Dusk02_v1.2.zip",
+        "format": "zip",
+        "download": {
+          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.2/Daylock_Dusk02_v1.2.zip"
+        },
+        "size": 972262837,
+        "hashes": {
+          "sha256": "cf378adabcefafc6a7570ced394d45414fff3723cad3c30b800155a0e557f8ed"
+        }
+      }
+    ],
+    "installation": {
+      "mode": "manual"
+    }
+  }
+}

@@ -34,7 +34,7 @@ def sha256(path):
     return h.hexdigest()
 
 
-def package(version, maps_dir, out_dir, note='', page=''):
+def package(version, maps_dir, out_dir, note='', page='', prefix='Daylock', readme='release_readme.txt'):
     os.makedirs(out_dir, exist_ok=True)
     pak = os.path.join(out_dir, 'pak99_dir.vpk')
     entries = {}
@@ -50,10 +50,10 @@ def package(version, maps_dir, out_dir, note='', page=''):
         meta = pk.get_file_meta(name)
         if meta['file_length'] != n or meta['crc32'] != crc:
             raise SystemExit('pak check failed for ' + name)
-    readme = open(os.path.join(ROOT, 'tools', 'release_readme.txt'), encoding='utf-8').read()
+    readme = open(os.path.join(ROOT, 'tools', readme), encoding='utf-8').read()
     readme = readme.replace('{VERSION}', version).replace('{NOTE}', note).replace(
         '{PAGE}', page or '(see the mod page)').replace('\n', '\r\n')
-    z = os.path.join(out_dir, 'Daylock_v%s.zip' % version)
+    z = os.path.join(out_dir, '%s_v%s.zip' % (prefix, version))
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         zf.write(pak, 'pak99_dir.vpk')
         zf.writestr('README.txt', readme)
@@ -68,8 +68,10 @@ if __name__ == '__main__':
     ap.add_argument('--page', default='', help='install page URL for README.txt')
     ap.add_argument('--maps', default=os.path.join(ROOT, 'work', 'out'), help='folder with dl_midtown.vpk + dl_hideout.vpk')
     ap.add_argument('--out', default=os.path.join(ROOT, 'work', 'release'))
+    ap.add_argument('--name', default='Daylock', help='zip name prefix: <name>_v<version>.zip (e.g. Daylock_Dusk02)')
+    ap.add_argument('--readme', default='release_readme.txt', help='README.txt template in tools/')
     a = ap.parse_args()
-    z, size, digest = package(a.version, a.maps, a.out, a.note, a.page)
+    z, size, digest = package(a.version, a.maps, a.out, a.note, a.page, a.name, a.readme)
     print(z)
     print('size  ', size)
     print('sha256', digest)
