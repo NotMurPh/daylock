@@ -50,6 +50,7 @@ CFG = dict(
     emissive_rules=[  # (regex on material path, glow multiplier); first match wins
         (r'props_gameplay|props_endgame|/base/|abilit|heroes|npc|zipline|objective|abstract_emissive', 1.0),
         (r'rune|sigil|portal|artifact|atlas_eye|statue_fairfax|crystal_ball|fortune_teller|king_crab|mushroom|temple', 1.0),  # magic / landmark glows (not lamps): keep the stock look
+        (r'hotel_doorman', 1.0),  # Doorman's ult pocket hotel (its own scrolling sky backdrop): stock look (issue #1)
         (r'window|glass', 0.12),
         (r'lamp|light|bulb|candle|sconce|chandelier|lantern|illum', 0.20),
         (r'neon|sign|billboard|marquee|poster', 0.45),
@@ -61,7 +62,9 @@ CFG = dict(
         'models/clouds/funnelcloud_test01.vmdl_c',
         'models/factory/factory_pollution_cloud_test_01.vmdl_c',
     ],
-    null_world_models=r'pollution_cloud|hotel_doorman_sky|campus_smoke_animated',   # map-local world meshes that are invisible in daylight -> empty model (not drawn at all)
+    # map-local world meshes that are invisible in daylight -> empty model (not drawn at all).
+    # NOT hotel_doorman_sky: it is the backdrop around Doorman's ult hallway (hiding it showed the map through holes, issue #1)
+    null_world_models=r'pollution_cloud|campus_smoke_animated',
     albedo_tint=[  # (regex, multiplier) on g_vColorTint1: tone down very bright surface sets so districts balance
         (r'materials/marble/museum/', 0.72),
     ],
@@ -82,7 +85,6 @@ CFG = dict(
     world_tint_recolor=[((211, 182, 139), (184, 180, 172))],
     material_replace={  # material -> (donor material, param overrides): makes opaque world meshes invisible
         'models/factory/factory_pollution_cloud_01.vmat_c': ('models/architecture/campus_01/campus_smoke_animated_01.vmat_c', {'g_flOpacityScale1': 0.0}),
-        'models/backdrop/hotel_doorman/hotel_doorman_sky_01.vmat_c': ('models/architecture/campus_01/campus_smoke_animated_01.vmat_c', {'g_flOpacityScale1': 0.0}),
     },
     material_params={  # exact parameter overrides
         'models/architecture/campus_01/campus_smoke_animated_01.vmat_c': {'g_flOpacityScale1': 0.0},
