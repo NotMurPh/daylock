@@ -86,6 +86,12 @@ CFG = dict(
     material_replace={  # material -> (donor material, param overrides): makes opaque world meshes invisible
         'models/factory/factory_pollution_cloud_01.vmat_c': ('models/architecture/campus_01/campus_smoke_animated_01.vmat_c', {'g_flOpacityScale1': 0.0}),
     },
+    # exact vector parameter overrides {material: {param: rgb}} (first 3 components); looks can replace the whole dict.
+    # Doorman's ult backdrop (scrolling self-lit swirl, colour = g_vColorTint1 x mask x 6.3): stock is a night blue
+    # (.027, .012, .122) -> a bright daytime sky blue (issue #1)
+    material_vectors={
+        'models/backdrop/hotel_doorman/hotel_doorman_sky_01.vmat_c': {'g_vColorTint1': (0.10, 0.16, 0.26)},
+    },
     material_params={  # exact parameter overrides
         'models/architecture/campus_01/campus_smoke_animated_01.vmat_c': {'g_flOpacityScale1': 0.0},
     },
@@ -131,6 +137,9 @@ LOOKS = {
         fog=dict(scale=0.08),
         sky='stock:materials/skybox/sky_dl_dusk02.vmat_c',
         sky_rotate=7.8,
+        material_vectors={   # Doorman ult backdrop: the warm cream of the dusk02 sky instead of day blue
+            'models/backdrop/hotel_doorman/hotel_doorman_sky_01.vmat_c': {'g_vColorTint1': (0.26, 0.18, 0.11)},
+        },
         sky_fog_max_lum=1.0,
         sky_fog_mip_scale=[0.14, 0.15, 0.17],   # this sky is ~3x brighter than the clear one: same low haze
         vpost_set={'m_bloomParams.m_flSkyboxBloomStrength': 0.20, 'm_bloomParams.m_flBloomStrength': 0.30},
@@ -155,7 +164,7 @@ def _apply(v, name=None):
         if k in v: CFG[k] = dict(CFG[k], **v[k])
     for m, sb in v.get('sun_bake', {}).items():
         CFG['sun_bake'][m] = dict(CFG['sun_bake'][m], **sb)
-    for k in ('sky', 'sky_fog_mip_scale', 'clear_sky', 'sky_rotate', 'sky_fog_max_lum', 'sky_grade', 'emissive_rules', 'blank_particles'):
+    for k in ('sky', 'sky_fog_mip_scale', 'clear_sky', 'sky_rotate', 'sky_fog_max_lum', 'sky_grade', 'emissive_rules', 'blank_particles', 'material_vectors'):
         if k in v: CFG[k] = v[k]
     if 'vpost_set' in v or 'lut' in v:
         CFG['vpost'] = dict(CFG['vpost'], set=dict(CFG['vpost']['set'], **v.get('vpost_set', {})),
@@ -913,6 +922,13 @@ def main():
                 out = set_vector_param(replaced.get(m) or src[m].read(), 'g_vAlbedoContrastSaturationBrightness1', csb)
                 if out is not None:
                     replaced[m] = out; n_tint += 1
+        for m, vecs in CFG.get('material_vectors', {}).items():
+            src = mp if m in mp else pk
+            if m in src:
+                out = replaced.get(m) or src[m].read()
+                for prm, val in vecs.items():
+                    out = set_vector_param(out, prm, val) or out
+                replaced[m] = out; n_tint += 1
         log('albedo-tinted', n_tint, 'materials')
         if CFG.get('texture_grades'):
             import texgrade
