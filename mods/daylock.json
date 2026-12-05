@@ -22,24 +22,24 @@
     "https://notmurph.github.io/daylock/images/10_midtown_chinatown.jpg"
   ],
   "homepageUrl": "https://notmurph.github.io/daylock/",
-  "updatedAt": "2026-11-30T03:00:00Z",
+  "updatedAt": "2026-12-05T19:58:19Z",
   "release": {
-    "id": "v1.2",
-    "contentRevision": "v1.2",
-    "version": "1.2",
-    "publishedAt": "2026-11-30T03:00:00Z",
-    "changelog": "Hideout updated for the 2026-11-27 Deadlock patch (fixes the streaked statue and blotchy ceiling), sharper sun shadows, no seams in the sky. New optional sunset look: Daylock Dusk02.",
+    "id": "v1.2.1",
+    "contentRevision": "v1.2.1",
+    "version": "1.2.1",
+    "publishedAt": "2026-12-05T19:58:19Z",
+    "changelog": "Fix: Doorman's ultimate hotel showed the map through holes (its backdrop was hidden). The backdrop is back, in daytime colours.",
     "artifacts": [
       {
         "id": "daylock-zip",
-        "filename": "Daylock_v1.2.zip",
+        "filename": "Daylock_v1.2.1.zip",
         "format": "zip",
         "download": {
-          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.2/Daylock_v1.2.zip"
+          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.2.1/Daylock_v1.2.1.zip"
         },
-        "size": 962158956,
+        "size": 962487418,
         "hashes": {
-          "sha256": "19beec2c5a9485bced64de6521dff7c6b2d9877e442dab0961469bbd89eec52b"
+          "sha256": "f054e47bdb89d31e0fcb22ac72b6bc732d47640c1b5efa97c843690fbce85f0a"
         }
       }
     ],
