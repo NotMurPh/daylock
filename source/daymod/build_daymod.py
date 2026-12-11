@@ -17,7 +17,8 @@ MAP = os.path.join(GAME, 'maps', 'dl_midtown.vpk')
 PAK = os.path.join(GAME, 'pak01_dir.vpk')
 LM = 'maps/dl_midtown/lightmaps/'
 SKY_NAMES = ('dl_midtown_dusk_02', 'sky_dl_dusk03', 'dl_midtown_halloween', 'sky_dl_hideout_storm_01',
-             'sky_dl_hideout_dusk01', 'sky_dl_hideout_sunset_clouds_01', 'sky_dl_hideout_sunset_clouds_01_winter')
+             'sky_dl_hideout_dusk01', 'sky_dl_hideout_sunset_clouds_01', 'sky_dl_hideout_sunset_clouds_01_winter',
+             'dl_midtown_winter_01')   # Christmas 2026 Midtown night sky
 
 # ---------------------------------------------------------------- settings ---
 CFG = dict(
