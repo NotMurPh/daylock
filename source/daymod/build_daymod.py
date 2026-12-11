@@ -52,6 +52,9 @@ CFG = dict(
         (r'props_gameplay|props_endgame|/base/|abilit|heroes|npc|zipline|objective|abstract_emissive', 1.0),
         (r'rune|sigil|portal|artifact|atlas_eye|statue_fairfax|crystal_ball|fortune_teller|king_crab|mushroom|temple', 1.0),  # magic / landmark glows (not lamps): keep the stock look
         (r'hotel_doorman', 1.0),  # Doorman's ult pocket hotel (its own scrolling sky backdrop): stock look (issue #1)
+        # Christmas event string lights and ornaments: keep their festive glow. NOT the fir garlands/leaves (full glow
+        # turned them bright cyan in daylight) nor snow/frost (the sun lights it now)
+        (r'stringlights|ornament', 1.0),
         (r'window|glass', 0.12),
         (r'lamp|light|bulb|candle|sconce|chandelier|lantern|illum', 0.20),
         (r'neon|sign|billboard|marquee|poster', 0.45),
