@@ -6,11 +6,12 @@ from PIL import Image
 from s2res import Texture
 
 
-def grade_rgb(rgb, sat=1.0, gain=1.0):
+def grade_rgb(rgb, sat=1.0, gain=1.0, mul=(1.0, 1.0, 1.0)):
+    """mul: per-channel multiplier (hue shift, e.g. cyan -> green)"""
     f = rgb.astype(np.float32)
     lum = f @ np.array([0.299, 0.587, 0.114], np.float32)
     f = lum[..., None] + (f - lum[..., None]) * sat
-    return np.clip(f * gain, 0, 255).astype(np.uint8)
+    return np.clip(f * gain * np.asarray(mul, np.float32), 0, 255).astype(np.uint8)
 
 
 def decode_mip0(raw):
@@ -22,9 +23,9 @@ def decode_mip0(raw):
     return t, bgra[..., [2, 1, 0, 3]].copy()    # -> RGBA
 
 
-def grade_texture(raw, sat=1.0, gain=1.0):
+def grade_texture(raw, sat=1.0, gain=1.0, mul=(1.0, 1.0, 1.0)):
     t, rgba = decode_mip0(raw)
-    rgba[..., :3] = grade_rgb(rgba[..., :3], sat, gain)
+    rgba[..., :3] = grade_rgb(rgba[..., :3], sat, gain, mul)
     W, H = t.width, t.height
     # colour and alpha are resized separately: alpha is a data mask here (0 on painted panels), and PIL's RGBA
     # resize premultiplies by alpha, which turned those panels black in every smaller mip

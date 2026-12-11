@@ -80,6 +80,10 @@ CFG = dict(
         # heavy 'HEAVY' crate + the other tough crate: lighter and more coloured so they pop like the other boxes
         'models/items/materials/crate_tough_2_color_png_223c6656.vtex_c': dict(sat=1.7, gain=1.12),
         'models/items/materials/item_crate_tough_color_tga_571c4dc0.vtex_c': dict(sat=1.7, gain=1.12),
+        # Christmas 2026 fir garlands: the albedo is pale cyan (~121,183,187) that only reads green under the night's
+        # warm lamps; in daylight it showed bright cyan -> fir green (Valve's own glow tint for them is .18,.55,.34)
+        'models/hideout/materials/hideout_winter_fir_leaves_psd_af6a4072.vtex_c': dict(mul=(0.5, 0.78, 0.5)),
+        'models/hideout/materials/hideout_winter_fir_leaves_large_color_psd_ab5f9705.vtex_c': dict(mul=(0.5, 0.78, 0.5)),
     },
     # gameplay objects (breakables, Sinner's Sacrifice, team-switch orb) keep their original materials/colours
     world_tints={},  # per-draw paint tint {model: {draw index: rgb}} (previews via --extra-world-tints; indices change every map recompile)
