@@ -19,24 +19,24 @@
     "https://notmurph.github.io/daylock/images/dusk02_park.jpg"
   ],
   "homepageUrl": "https://notmurph.github.io/daylock/",
-  "updatedAt": "2026-12-05T19:58:19Z",
+  "updatedAt": "2026-12-11T01:18:44Z",
   "release": {
-    "id": "v1.2.1",
-    "contentRevision": "v1.2.1",
-    "version": "1.2.1",
-    "publishedAt": "2026-12-05T19:58:19Z",
+    "id": "v1.3",
+    "contentRevision": "v1.3",
+    "version": "1.3",
+    "publishedAt": "2026-12-11T01:18:44Z",
     "changelog": "Fix: Doorman's ultimate hotel showed the map through holes (its backdrop was hidden). The backdrop is back, in sunset colours.",
     "artifacts": [
       {
         "id": "daylock-dusk02-zip",
-        "filename": "Daylock_Dusk02_v1.2.1.zip",
+        "filename": "Daylock_Dusk02_v1.3.zip",
         "format": "zip",
         "download": {
-          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.2.1/Daylock_Dusk02_v1.2.1.zip"
+          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.3/Daylock_Dusk02_v1.3.zip"
         },
-        "size": 972576316,
+        "size": 1043191505,
         "hashes": {
-          "sha256": "2b37821cbad20dfd4358786a4bf79cab57e1247a88c46fef6ba028c75810e1c8"
+          "sha256": "edbc3f363009fdc1da68d0cb3c6a36a985913b5d59b20a98f92ca10a94df2731"
         }
       }
     ],

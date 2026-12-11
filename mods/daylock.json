@@ -22,24 +22,24 @@
     "https://notmurph.github.io/daylock/images/10_midtown_chinatown.jpg"
   ],
   "homepageUrl": "https://notmurph.github.io/daylock/",
-  "updatedAt": "2026-12-05T19:58:19Z",
+  "updatedAt": "2026-12-11T01:18:44Z",
   "release": {
-    "id": "v1.2.1",
-    "contentRevision": "v1.2.1",
-    "version": "1.2.1",
-    "publishedAt": "2026-12-05T19:58:19Z",
-    "changelog": "Fix: Doorman's ultimate hotel showed the map through holes (its backdrop was hidden). The backdrop is back, in daytime colours.",
+    "id": "v1.3",
+    "contentRevision": "v1.3",
+    "version": "1.3",
+    "publishedAt": "2026-12-11T01:18:44Z",
+    "changelog": "Christmas: rebuilt on the holiday Midtown and Hideout - snow, decorations, string lights and ornaments in daylight (Daylock) or at sunset (Dusk02).",
     "artifacts": [
       {
         "id": "daylock-zip",
-        "filename": "Daylock_v1.2.1.zip",
+        "filename": "Daylock_v1.3.zip",
         "format": "zip",
         "download": {
-          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.2.1/Daylock_v1.2.1.zip"
+          "url": "https://github.com/NotMurPh/daylock/releases/download/v1.3/Daylock_v1.3.zip"
         },
-        "size": 962487418,
+        "size": 1033018797,
         "hashes": {
-          "sha256": "f054e47bdb89d31e0fcb22ac72b6bc732d47640c1b5efa97c843690fbce85f0a"
+          "sha256": "e609a104c28f497511033e2a09b89b8bc3aa5422b644a2cb195aad279b9f7edb"
         }
       }
     ],

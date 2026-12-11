@@ -62,7 +62,7 @@ Or add this source under Settings > Mods > Mod sources, it has both:
 https://notmurph.github.io/daylock/dmm-source.json
 ```
 
-**Manual:** download `Daylock_v1.2.1.zip` or `Daylock_Dusk02_v1.2.1.zip` from [Releases](https://github.com/NotMurPh/daylock/releases/latest)
+**Manual:** download `Daylock_v1.3.zip` or `Daylock_Dusk02_v1.3.zip` from [Releases](https://github.com/NotMurPh/daylock/releases/latest)
 and put the `pak99_dir.vpk` inside it in `Deadlock\game\citadel\addons\` (rename it if you already have a pak99).
 
 Only one Daylock version can be on at a time.
